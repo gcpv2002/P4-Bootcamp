@@ -1,0 +1,57 @@
+trigger: none
+
+variables:
+  azure_subscription: 'Azure subscription 1(5fa73faf-6a16-4e4e-a3c0-a3f4f7415956)'
+
+  acr_domain: 'bootcamp4.azurecr.io' 
+  container_registry: 'bootcamp4'
+
+pool:
+  vmImage: ubuntu-latest
+
+stages:
+  - stage: deploy
+    displayName: 'Deploying the application'
+    jobs:
+      - job: build
+        displayName: 'Deploying the application'
+        steps:
+        - task: KubernetesManifest@1
+          displayName: 'Deploying blue application'
+          inputs:
+            action: 'deploy'
+            connectionType: 'azureResourceManager'
+            azureSubscriptionConnection: '$(azure_subscription)'
+            azureResourceGroup: 'projectResources'
+            kubernetesCluster: 'mycluster'
+            manifests: 'k8s/deployment-blue.yaml'
+
+        - task: KubernetesManifest@1
+          displayName: 'Deploying green application'
+          inputs:
+            action: 'deploy'
+            connectionType: 'azureResourceManager'
+            azureSubscriptionConnection: '$(azure_subscription)'
+            azureResourceGroup: 'projectResources'
+            kubernetesCluster: 'mycluster'
+            manifests: 'k8s/deployment-green.yaml'
+
+        - task: KubernetesManifest@1
+          displayName: 'Deploying service'
+          inputs:
+            action: 'deploy'
+            connectionType: 'azureResourceManager'
+            azureSubscriptionConnection: '$(azure_subscription)'
+            azureResourceGroup: 'projectResources'
+            kubernetesCluster: 'mycluster'
+            manifests: 'k8s/service.yaml'
+
+        - task: KubernetesManifest@1
+          displayName: 'Deploying hpa'
+          inputs:
+            action: 'deploy'
+            connectionType: 'azureResourceManager'
+            azureSubscriptionConnection: '$(azure_subscription)'
+            azureResourceGroup: 'projectResources'
+            kubernetesCluster: 'mycluster'
+            manifests: 'k8s/hpa.yaml'

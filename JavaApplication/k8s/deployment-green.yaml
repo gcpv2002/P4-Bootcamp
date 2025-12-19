@@ -1,0 +1,28 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: petclinic-green
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: petclinic
+      version: green
+  template:
+    metadata:
+      labels:
+        app: petclinic
+        version: green
+    spec:
+      containers:
+      - name: petclinic
+        image: bootcamp4.azurecr.io/bootcamp4:latest
+        ports:
+        - containerPort: 8080
+        resources:
+          requests:
+            cpu: "100m"
+            memory: "256Mi"
+          limits:
+            cpu: "500m"
+            memory: "512Mi"

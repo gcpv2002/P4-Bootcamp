@@ -1,0 +1,27 @@
+trigger: none
+
+variables:
+  azure_subscription: 'Azure subscription 1(5fa73faf-6a16-4e4e-a3c0-a3f4f7415956)'
+
+pool:
+  vmImage: ubuntu-latest
+
+stages:
+  - stage: swap
+    displayName: 'Swapping deployment'
+    jobs:
+      - job: build
+        displayName: 'Swapping deployment'
+        steps:
+        - task: Kubernetes@1
+          displayName: Patch petclinic service
+          inputs:
+            connectionType: 'Azure Resource Manager'
+            azureSubscriptionEndpoint: 'Azure subscription 1(5fa73faf-6a16-4e4e-a3c0-a3f4f7415956)'
+            azureResourceGroup: 'projectResources'
+            kubernetesCluster: 'mycluster'
+            command: 'patch'
+            arguments: >
+              svc petclinic
+              --type merge
+              --patch-file k8s/green-patch.yaml

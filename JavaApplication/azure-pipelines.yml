@@ -1,0 +1,130 @@
+trigger: none
+
+variables:
+  imageName: petclinic
+  acrLoginServer: bootcamp4.azurecr.io
+  aksResourceGroup: projectResources
+  aksClusterName: mycluster
+  k8sNamespace: default
+
+
+stages:
+- stage: Build_Analyze_Push
+  displayName: Build & Analyze
+  jobs:
+  - job: Build
+    pool:
+      vmImage: ubuntu-latest
+
+    steps:
+
+# Cache Maven dependencies
+    - task: Cache@2
+      inputs:
+        key: 'maven | "$(Agent.OS)" | **/pom.xml'
+        path: ~/.m2/repository
+        cacheHitVar: CACHE_RESTORED
+
+# Install Java 17
+    - task: JavaToolInstaller@0
+      inputs:
+        versionSpec: '17'
+        jdkArchitectureOption: 'x64'
+        jdkSourceOption: 'PreInstalled'
+
+# Prepare SonarCloud analysis
+    
+    - task: SonarCloudPrepare@4
+      inputs:
+        SonarQube: 'SonarCloud'
+        organization: 'gcpv2002'
+        scannerMode: 'dotnet'
+        projectKey: 'gcpv2002_p4'
+        projectName: 'Spring Framework Petclinic'
+        extraProperties: 'sonar.projectBaseDir=$(System.DefaultWorkingDirectory)'
+
+# Maven build + Sonar
+
+    - task: Maven@4
+      displayName: 'Build WAR & Run Sonar'
+      inputs:
+       mavenPomFile: 'pom.xml'
+       goals: 'clean package sonar:sonar'
+       publishJUnitResults: true
+       testResultsFiles: '**/surefire-reports/TEST-*.xml'
+       javaHomeOption: 'JDKVersion'
+       jdkVersionOption: '1.17'
+       mavenVersionOption: 'Default'
+       mavenAuthenticateFeed: false
+       effectivePomSkip: false
+       sonarQubeRunAnalysis: true
+       sqMavenPluginVersionChoice: 'latest'
+
+ # Publish SonarCloud results
+
+    - task: SonarCloudPublish@4
+      displayName: 'Publish SonarCloud report'
+      inputs:
+        pollingTimeoutSec: '300'
+
+# Install Docker
+
+    - task: DockerInstaller@0
+      displayName: 'Install Docker'
+      inputs:
+        dockerVersion: '20.10.9'
+
+ # Build Docker image
+
+    - task: Docker@2
+      displayName: 'Build and push Docker image'
+      inputs:
+        containerRegistry: 'ACR-Connection'
+        repository: '$(imageName)'
+        command: 'buildAndPush'
+        Dockerfile: '**/Dockerfile'
+        tags: latest
+        
+
+# Trivy scan
+
+    - task: trivy@2
+      displayName: 'Trivy Scan'
+      inputs:
+        version: 'latest'
+        type: 'image'
+        target: '$(acrLoginServer)/$(imageName):latest'
+        ignoreScanErrors: true
+        publish: true
+
+# ---------------------------
+# 1️⃣ Deploy BLUE
+# ---------------------------
+- stage: Deploy_Blue
+  displayName: Deploy Blue Version
+  jobs:
+  - job: DeployBlue
+    pool:
+      vmImage: ubuntu-latest
+    steps:
+    - task: KubernetesManifest@1
+      displayName: Deploy Blue
+      inputs:
+        action: 'deploy'
+        connectionType: 'azureResourceManager'
+        azureSubscriptionConnection: 'Azure subscription 1(5fa73faf-6a16-4e4e-a3c0-a3f4f7415956)'
+        azureResourceGroup: '$(aksResourceGroup)'
+        kubernetesCluster: '$(aksClusterName)'
+        namespace: '$(k8sNamespace)'
+        manifests: 'k8s/deployment-blue.yaml'
+
+    - task: KubernetesManifest@1
+      displayName: Deploy Blue
+      inputs:
+        action: 'deploy'
+        connectionType: 'azureResourceManager'
+        azureSubscriptionConnection: 'Azure subscription 1(5fa73faf-6a16-4e4e-a3c0-a3f4f7415956)'
+        azureResourceGroup: '$(aksResourceGroup)'
+        kubernetesCluster: '$(aksClusterName)'
+        namespace: '$(k8sNamespace)'
+        manifests: 'k8s/service.yaml'

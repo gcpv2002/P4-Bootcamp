@@ -1,0 +1,81 @@
+trigger: none
+
+variables:
+  azure_subscription: 'Azure subscription 1(5fa73faf-6a16-4e4e-a3c0-a3f4f7415956)'
+
+  acr_domain: 'bootcamp4.azurecr.io' 
+  container_registry: 'bootcamp4'
+  image_tag: 'latest'
+  
+pool:
+  vmImage: ubuntu-latest
+
+stages:
+  - stage: build
+    displayName: 'Building the application'
+    jobs:
+      - job: build
+        displayName: 'Building the application'
+        steps:
+        - task: JavaToolInstaller@1
+          displayName: 'Installing Java'
+          inputs:
+            versionSpec: '17'
+            jdkArchitectureOption: 'x64'
+            jdkSourceOption: 'PreInstalled'
+
+        - task: SonarCloudPrepare@4
+          displayName: 'Prepare Sonarqube Analysis Configuration'
+          inputs:
+            SonarQube: 'SonarCloud'
+            organization: 'gcpv2002'
+            scannerMode: 'dotnet'
+            projectKey: 'gcpv2002_bootcampp4'
+            projectName: 'bootcampp4'
+
+        - task: Maven@4
+          displayName: 'Building WAR & Running Sonar'
+          inputs:
+            mavenPomFile: 'pom.xml'
+            goals: 'clean package sonar:sonar'
+            javaHomeOption: 'JDKVersion'
+            jdkVersionOption: '1.17'
+            publishJUnitResults: true
+            testResultsFiles: '**/surefire-reports/TEST-*.xml'
+            sonarQubeRunAnalysis: true
+
+        - task: SonarCloudPublish@4
+          displayName: 'Publishing Sonar report'
+          inputs:
+            pollingTimeoutSec: '300'
+
+        - task: DockerInstaller@0
+          displayName: 'Install docker'
+          inputs:
+            dockerVersion: '17.09.0-ce'
+
+        - task: Docker@2
+          displayName: 'Docker build'
+          inputs:
+            containerRegistry: 'ACR-Connection'
+            repository: '$(container_registry)'
+            command: 'build'
+            Dockerfile: 'Dockerfile'
+            tags: '$(image_tag)'
+
+        - task: trivy@2
+          displayName: 'Trivy scan'
+          inputs:
+            version: 'latest'
+            type: 'image'
+            target: '$(acr_domain)/$(container_registry):$(image_tag)'
+            ignoreScanErrors: true
+            publish: true
+
+        - task: Docker@2
+          displayName: 'Docker push'
+          inputs:
+            containerRegistry: 'ACR-Connection'
+            repository: '$(container_registry)'
+            command: 'push'
+            tags: '$(image_tag)'
